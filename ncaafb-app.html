@@ -1991,6 +1991,14 @@ function recordLine(){
   T.ownRec = tot;
   return `<div class="trank"><span>${esc(tot)}${esc(confTxt)}</span></div>`;
 }
+/* No games left: bowl-eligible teams (6+ wins) are still waiting on a bowl, everyone else is done until next year. */
+function seasonOver(){
+  let w = parseInt(String(T.ownRec || '').split('-')[0], 10);
+  if (isNaN(w)) w = (T.events || []).filter(e => evState(e) === 'post' && result(e).wl === 'W').length;
+  if (w >= 6) return 'TBA';
+  const now = new Date(), yr = (+S.season || (now.getMonth() < 7 ? now.getFullYear() - 1 : now.getFullYear())) + 1;
+  return `${yr} Season`;
+}
 function featuredHTML(){
   const evs = T.events || [];
   if (!evs.length) return '<div class="msg"><b>No games scheduled</b></div>';
@@ -2014,7 +2022,7 @@ function featuredHTML(){
   const prevIdx = (() => { for (let i = fi - 1; i >= 0; i--) if (evState(evs[i]) === 'post') return i; return st === 'post' && fi > 0 ? fi - 1 : -1; })();
   const prev = prevIdx >= 0 ? evs[prevIdx] : (T.prior || null), next = evs[fi + 1] || null;
   const mini = (ev, kind) => {
-    if (!ev) return `<div class="${kind}"><span class="none">${kind === 'mp' ? 'No previous game' : 'Season complete'}</span></div>`;
+    if (!ev) return `<div class="${kind}"><span class="none">${kind === 'mp' ? 'No previous game' : seasonOver()}</span></div>`;
     const {them} = sides2(ev), lg = logoOf(them.team);
     const logo = lg ? `<img src="${esc(lg)}" alt="">` : '<i class="ph"></i>';
     let lines;
