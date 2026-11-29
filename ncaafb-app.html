@@ -131,6 +131,8 @@ body.stream #band{display:none}
 .gtitle{padding:3px 10px 0;font-size:12.5px;font-weight:700;color:#333}
 .gc > .gtitle:first-child{padding-top:9px}
 .gtitle + .top{padding-top:3px}
+.gtitle.sm{font-size:12px}
+.gc > .gtitle:first-child + .venue{padding-top:2px}
 .gc > .top:first-child{padding-top:9px}
 .top .st.live{color:var(--live)}
 .teams{padding:6px 0}
@@ -1037,7 +1039,8 @@ function card(e){
   const possId = comp.situation?.possession;
   const loc = t => t?.team?.location || t?.team?.shortDisplayName || '';
   const title = gameTitle(e);
-  const head = `${venue && state === 'pre' ? `<div class="venue">${esc(venue)}</div>` : ''}${title ? `<div class="gtitle">${esc(title)}</div>` : ''}
+  const tline = title ? `<div class="gtitle${state === 'post' ? '' : ' sm'}">${esc(title)}</div>` : '';
+  const head = `${state === 'post' ? '' : tline}${venue && state === 'pre' ? `<div class="venue">${esc(venue)}</div>` : ''}${state === 'post' ? tline : ''}
     <div class="top"><span class="st">${esc(status)}</span><span class="net">${esc(net)}</span></div>
     <div class="teams">${teamRow(away, state, possId, e.id)}${teamRow(home, state, possId, e.id)}</div>`;
   if (state === 'in') {
