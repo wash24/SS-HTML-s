@@ -1009,7 +1009,7 @@ function gameTitle(e){
   let t = notes.find(h => /championship|bowl|playoff|\bCFP\b|semifinal|quarterfinal/i.test(h));
   if (!t) return '';
   t = t.replace(/\s+presented by\b.*$/i, '').replace(/\s+pres\.\s.*$/i, '').trim();
-  if (/championship$/i.test(t)) t += ' Game';
+  t = t.replace(/(championship)\s+game$/i, '$1');
   return t;
 }
 function card(e){
