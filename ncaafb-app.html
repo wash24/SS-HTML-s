@@ -1136,9 +1136,9 @@ async function renderScores(silent){
     }
     const list = $('#list'); if (!list) return;
     const y = content.scrollTop;
-    const empty = tab === 'my' ? '<div class="msg"><b>No games</b>None of your teams play this week.</div>'
+    const empty = tab === 'my' ? '<div class="msg"><b>No Games</b></div>'
                                : '<div class="msg"><b>No games</b>There are no games scheduled for this selection.</div>';
-    list.innerHTML = (renderGames(evs) || empty) + `<div class="upd">Updated ${timeStr(new Date())}</div>`;
+    list.innerHTML = renderGames(evs) || empty;
     hydrateHeadlines();
     if (silent) content.scrollTop = y;
     const live = evs.some(e => (e.competitions[0].status || e.status)?.type?.state === 'in');
@@ -1541,7 +1541,7 @@ function storyHTML(g){
       ${pic ? `<figure>${vid ? `<button class="play" data-vi="0" aria-label="Play video"></button>` : ''}<img src="${esc(pic)}" alt=""></figure>` : ''}
       ${art.byline ? `<div class="by">${esc(art.byline)}</div>` : ''}
       <div class="txt">${cleanStory(art.story) || (art.description ? `<p>${esc(art.description)}</p>` : '')}</div></article>`;
-  } else if (state !== 'in' && !dump) {
+  } else if (state === 'post') {          // no preview yet: just the Game Information table
     html += `<div class="gempty"><b>${state === 'pre' ? 'Preview not yet available' : 'Recap not yet available'}</b>${state === 'pre' ? 'ESPN usually posts game previews a day or two before kickoff.' : 'The recap usually posts shortly after the final whistle.'}</div>`;
   }
   if (state === 'in') html += scoringHTML(g);
