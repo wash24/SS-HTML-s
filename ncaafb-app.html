@@ -1541,8 +1541,6 @@ function storyHTML(g){
       ${pic ? `<figure>${vid ? `<button class="play" data-vi="0" aria-label="Play video"></button>` : ''}<img src="${esc(pic)}" alt=""></figure>` : ''}
       ${art.byline ? `<div class="by">${esc(art.byline)}</div>` : ''}
       <div class="txt">${cleanStory(art.story) || (art.description ? `<p>${esc(art.description)}</p>` : '')}</div></article>`;
-  } else if (state === 'post') {          // no preview yet: just the Game Information table
-    html += `<div class="gempty"><b>${state === 'pre' ? 'Preview not yet available' : 'Recap not yet available'}</b>${state === 'pre' ? 'ESPN usually posts game previews a day or two before kickoff.' : 'The recap usually posts shortly after the final whistle.'}</div>`;
   }
   if (state === 'in') html += scoringHTML(g);
   html += gameInfoHTML(g);
