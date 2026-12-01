@@ -1117,7 +1117,7 @@ function soccerStat(label, l, c){
   const v = typeof l.value === 'number' ? (Number.isInteger(l.value) ? l.value : l.value.toFixed(1)) : ((keep[0] || '').match(/[\d.]+/) || [''])[0];
   return v !== '' ? `${nice}: ${v}` : (keep[0] || l.displayValue || '');
 }
-const stShort = (t, college) => { t = String(t || '').replace(/^\d{4}(-\d{2,4})?\s+/, '').replace(/\b(English )?Premier League\b/g, 'EPL').replace(/\bAmerican League\b/g, 'AL').replace(/\bNational League\b/g, 'NL'); return college ? t.replace(/\bConference\b/g, 'Conf.') : t; };
+const stShort = (t, college) => { t = String(t || '').replace(/^\d{4}(-\d{2,4})?\s+/, '').replace(/\b(English )?Premier League\b/g, 'EPL').replace(/\bAmerican League\b/g, 'AL').replace(/\bNational League\b/g, 'NL'); return college ? t.replace(/\bConference USA\b/gi, 'Conf. USA').replace(/\s*\bConference\b\s*/gi, ' ').replace(/\s*\bConf\.(?!\s*USA)\s*/gi, ' ').trim() : t; };
 function stTableSoccer(title, entries, isMe){
   const num = (e, re) => { const x = (e.stats || []).find(y => re.test(y.name || '') || re.test(y.abbreviation || '')); if (!x) return null; const v = x.value ?? parseFloat(x.displayValue); return isNaN(v) ? null : +v; };
   const rows = entries.map(e => {
