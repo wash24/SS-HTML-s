@@ -1078,9 +1078,15 @@ function stCalc(entries, college){
     const w = num(e, /^(vsConf_?wins|conferenceWins|confWins)$/i), l = num(e, /^(vsConf_?losses|conferenceLosses|confLosses)$/i);
     return w != null && l != null ? `${w}-${l}` : '';
   };
+  const overallRec = e => {
+    const o = stat(e, x => /^(overall|total)$/i.test(x.type || x.name || '') && /^\d+-\d+/.test(String(x.summary || x.displayValue || '')));
+    if (o) return String(o.summary || o.displayValue).match(/^\d+-\d+(?:-\d+)?/)[0];
+    const w = num(e, /^wins$/i), l = num(e, /^losses$/i), t = num(e, /^ties$/i);
+    return w != null && l != null ? `${w}-${l}${t ? '-' + t : ''}` : '';
+  };
   const rows = entries.map(e => {
     let r;
-    if (college) r = rec(confRec(e)) || { w: null, l: null, t: 0 };
+    if (college) r = { ...(rec(confRec(e)) || { w: null, l: null, t: 0 }), ov: overallRec(e) };
     else {
       const w = num(e, /^wins$/i), l = num(e, /^losses$/i);
       if (w != null && l != null) r = { w, l, t: num(e, /^ties$/i) || 0 };
@@ -1129,8 +1135,8 @@ function stTable(title, entries, college, isMe, sort, ties, soccer){
   const pro = !college;
   let rows = stCalc(entries, college);
   if (sort) rows = rows.sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1) || (b.w ?? 0) - (a.w ?? 0));
-  const body = rows.map(r => `<tr class="${isMe && isMe(r.e) ? 'me' : ''}"><td class="tm">${esc(stEntryName(r.e, college))}</td><td class="n">${r.w ?? ''}</td><td class="n">${r.l ?? ''}</td>${ties ? `<td class="n">${r.w == null ? '' : r.t || 0}</td>` : ''}<td>${r.pct == null ? '' : r.pct.toFixed(3).replace(/^0/, '')}</td>${pro ? `<td>${esc(r.gb)}</td>` : ''}</tr>`).join('');
-  return `<div class="gm-st"><table><colgroup><col><col style="width:32px"><col style="width:32px">${ties ? '<col style="width:32px">' : ''}<col style="width:48px">${pro ? '<col style="width:42px">' : ''}</colgroup><thead><tr><th class="tm">${esc(title)}</th><th class="n">W</th><th class="n">L</th>${ties ? '<th class="n">T</th>' : ''}<th>PCT</th>${pro ? '<th>GB</th>' : ''}</tr></thead><tbody>${body}</tbody></table></div>`;
+  const body = rows.map(r => `<tr class="${isMe && isMe(r.e) ? 'me' : ''}"><td class="tm">${esc(stEntryName(r.e, college))}</td><td class="n">${r.w ?? ''}</td><td class="n">${r.l ?? ''}</td>${ties ? `<td class="n">${r.w == null ? '' : r.t || 0}</td>` : ''}<td>${r.pct == null ? '' : r.pct.toFixed(3).replace(/^0/, '')}</td>${pro ? `<td>${esc(r.gb)}</td>` : `<td class="n">${esc(r.ov || '')}</td>`}</tr>`).join('');
+  return `<div class="gm-st"><table><colgroup><col><col style="width:32px"><col style="width:32px">${ties ? '<col style="width:32px">' : ''}<col style="width:48px">${pro ? '<col style="width:42px">' : '<col style="width:44px">'}</colgroup><thead><tr><th class="tm">${esc(title)}</th><th class="n">W</th><th class="n">L</th>${ties ? '<th class="n">T</th>' : ''}<th>PCT</th>${pro ? '<th>GB</th>' : '<th class="n">OVR</th>'}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 const stTitle = gr => String(gr.header || gr.name || '').replace(/^\d{4}(-\d{2})?\s+/, '').replace(/\s+Standings$/i, '');
 
