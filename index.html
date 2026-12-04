@@ -353,6 +353,10 @@ const CONFS = {
   cfb: { all: ['80', 'All FBS'], list: [['1','ACC'],['151','American'],['4','Big 12'],['5','Big Ten'],['12','Conference USA'],['18','FBS Independents'],['15','MAC'],['17','Mountain West'],['9','Pac-12'],['8','SEC'],['37','Sun Belt']] },
   ncb: { all: ['50', 'All Division I'], list: [['2','ACC'],['1','America East'],['62','American'],['3','Atlantic 10'],['46','ASUN'],['8','Big 12'],['4','Big East'],['5','Big Sky'],['6','Big South'],['7','Big Ten'],['9','Big West'],['10','CAA'],['11','Conference USA'],['45','Horizon'],['12','Ivy League'],['13','MAAC'],['14','MAC'],['16','MEAC'],['18','Missouri Valley'],['44','Mountain West'],['19','NEC'],['20','Ohio Valley'],['21','Pac-12'],['22','Patriot'],['23','SEC'],['24','Southern'],['25','Southland'],['49','Summit'],['27','Sun Belt'],['26','SWAC'],['30','WAC'],['29','West Coast']] },
 };
+CONFS.cfb.power = ['p5', 'Power 5', ['1', '5', '4', '9', '8'], ['87']];          // ACC, Big Ten, Big 12, Pac-12, SEC + Notre Dame
+CONFS.ncb.power = ['p6', 'Power 6', ['2', '4', '7', '8', '21', '23'], []];        // ACC, Big East, Big Ten, Big 12, Pac-12, SEC
+const isPower = (k, f) => !!(CONFS[k] && CONFS[k].power && CONFS[k].power[0] === f);
+const isConfPick = (k, f) => f !== 'top25' && f !== CONFS[k].all[0] && !isPower(k, f);
 const TOP_COUNT = 12;
 
 /* ===== Sample games: shown only when a live feed can't be reached (e.g. in a preview) ===== */
@@ -466,7 +470,7 @@ pages.forEach((p, i) => {
   sec.innerHTML = `<div class="panel"><div class="panel-head${isSport ? ' has-tab' : ''}"><span class="hd-art" data-art="${({ cfb:'football', nfl:'football', mlb:'baseball', epl:'soccer', ncb:'hoops', nba:'hoops' })[p.key] || 'lead'}"></span><h1>${p.name}</h1><span class="hd-rule"></span>${isSport ? '<span class="hd-rr"></span>' : ''}${isSport ? `<button class="hd-tab open" data-k="${p.key}" aria-expanded="true" aria-label="Show ${p.name} menu"><svg viewBox="0 0 52 18"><path class="edge" d="M0 17.5L13 0.5H52"/><path class="tri" d="M31 7h10l-5 6z"/></svg></button>` : ''}</div>
     ${isSport ? `<div class="tabbar" id="tb-${p.key}"><div class="seg" role="tablist">${views.map(([v, l]) => `<button role="tab" data-k="${p.key}" data-view="${v}" class="${v === 'scores' ? 'on' : ''}" aria-selected="${v === 'scores'}">${l}</button>`).join('')}</div><button class="bell" aria-label="Alerts"><svg viewBox="0 0 20 20"><path d="M10 2.2a1.2 1.2 0 0 1 1.2 1.2v.5a5.2 5.2 0 0 1 4 5.1v3.4l1.6 2.1v.9H3.2V15l1.6-2.1V9a5.2 5.2 0 0 1 4-5.1v-.5A1.2 1.2 0 0 1 10 2.2zM8 16.4h4a2 2 0 0 1-4 0z"/></svg></button></div>` : ''}
     ${conf ? `<div class="fbar"><button class="fsel" data-k="${p.key}" aria-haspopup="listbox" aria-expanded="false"><span id="fl-${p.key}">Top 25</span><i aria-hidden="true"><b></b><b></b><b></b></i></button>
-      <div class="fmenu" id="fm-${p.key}" role="listbox" hidden>${[['top25','Top 25'], [conf.all[0], conf.all[1]], ...conf.list].map(([v, l]) => `<button role="option" data-k="${p.key}" data-f="${v}">${l}</button>`).join('')}</div></div>` : ''}
+      <div class="fmenu" id="fm-${p.key}" role="listbox" hidden>${[['top25','Top 25'], ...(conf.power ? [[conf.power[0], conf.power[1]]] : []), [conf.all[0], conf.all[1]], ...conf.list].map(([v, l]) => `<button role="option" data-k="${p.key}" data-f="${v}">${l}</button>`).join('')}</div></div>` : ''}
     <div class="scroll" id="s-${p.key}"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
     <div class="scroll" id="n-${p.key}" hidden></div>${isLead ? '' : `<div class="scroll" id="t-${p.key}" hidden></div>`}</div>`;
   pager.appendChild(sec);
@@ -706,6 +710,7 @@ function filterLabel(k){
   const f = filterOf(k), c = CONFS[k];
   if (f === 'top25') return 'Top 25';
   if (f === c.all[0]) return c.all[1];
+  if (c.power && f === c.power[0]) return c.power[1];
   return (c.list.find(x => x[0] === f) || [, 'Top 25'])[1];
 }
 const sportOf = k => SPORTS.find(x => x.key === k);
@@ -725,7 +730,7 @@ async function applyFilter(k, f){
   const sp = sportOf(k);
   if (f !== 'top25' && f !== CONFS[k].all[0] && !state.confData[k + ':' + f]) {
     document.getElementById('s-' + k).innerHTML = '<div class="skel"></div><div class="skel"></div>';
-    await loadConf(sp, f);
+    await (isPower(k, f) ? loadPower(sp) : loadConf(sp, f));
   }
   renderSport(sp);
   if (state.view[k] === 'standings') renderStandings(sp);
@@ -737,6 +742,16 @@ async function loadConf(sp, id){
     const events = await fetchEvents({ ...sp, params });
     state.confData[sp.key + ':' + id] = events.flatMap(ev => { try { return [normalize(sp, ev)]; } catch (e) { return []; } });
   } catch (e) { state.confData[sp.key + ':' + id] = []; }
+}
+// Power 5 / Power 6: every game involving a team from one of those conferences (plus Notre Dame for football)
+async function loadPower(sp){
+  const [key, , ids, teams] = CONFS[sp.key].power;
+  await Promise.all(ids.filter(id => !state.confData[sp.key + ':' + id]).map(id => loadConf(sp, id)));
+  const seen = new Set(), out = [];
+  const add = g => { if (!seen.has(g.id)) { seen.add(g.id); out.push(g); } };
+  ids.forEach(id => (state.confData[sp.key + ':' + id] || []).forEach(add));
+  (state.data[sp.key] || []).filter(g => g.teams.some(t => teams.includes(String(t.id)))).forEach(add);
+  state.confData[sp.key + ':' + key] = out;
 }
 function closeMenus(){
   document.querySelectorAll('.fmenu').forEach(m => m.hidden = true);
@@ -881,7 +896,12 @@ function renderStandings(sp){
   if (!groups) { el.innerHTML = `<div class="empty">Couldn't reach ${esc(sp.name)} standings. Check your connection and try again.</div>`; return; }
   if (CONFS[sp.key]) {
     const f = filterOf(sp.key);
-    if (f !== 'top25' && f !== CONFS[sp.key].all[0]) {
+    if (isPower(sp.key, f)) {
+      const [, , ids] = CONFS[sp.key].power;
+      const names = ids.map(id => (CONFS[sp.key].list.find(x => x[0] === id) || [])[1]).filter(Boolean).map(n => n.toLowerCase());
+      const pick = groups.filter(gr => ids.includes(gr.id) || names.some(n => stShort(gr.name, true).toLowerCase() === n || gr.name.toLowerCase().startsWith(n + ' ') || ({ acc: /atlantic coast/, sec: /southeastern/ }[n] || /^$/).test(gr.name.toLowerCase())));
+      if (pick.length) groups = pick;
+    } else if (f !== 'top25' && f !== CONFS[sp.key].all[0]) {
       const name = filterLabel(sp.key).toLowerCase();
       const pick = groups.filter(gr => gr.id === f || gr.name.toLowerCase().includes(name));
       if (pick.length) groups = pick;
@@ -1382,7 +1402,11 @@ async function refresh(){
   if (SPORTS.every(sp => state.errors[sp.key] && !state.data[sp.key])) SPORTS.forEach(sp => {
     if (SAMPLE[sp.key]) { state.data[sp.key] = SAMPLE[sp.key].map(ev => normalize(sp, ev)); state.sample[sp.key] = true; state.errors[sp.key] = false; }
   });
-  await Promise.all(Object.keys(CONFS).map(k => { const f = filterOf(k); return f !== 'top25' && f !== CONFS[k].all[0] ? loadConf(sportOf(k), f) : null; }));
+  await Promise.all(Object.keys(CONFS).map(k => {
+    const f = filterOf(k);
+    if (isPower(k, f)) { CONFS[k].power[2].forEach(id => delete state.confData[k + ':' + id]); return loadPower(sportOf(k)); }
+    return isConfPick(k, f) ? loadConf(sportOf(k), f) : null;
+  }));
   SPORTS.forEach(renderSport);
   renderTop();
   if (openGid) renderGame(true);
