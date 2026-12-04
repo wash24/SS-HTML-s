@@ -2738,6 +2738,56 @@ function teamWithRecord(raw){
 function bowlRow(title, place, when, matchup, extra = ''){
   return `<div class="bwr"${extra}><div class="bwx"><b>${esc(title)}</b>${place ? `<span>${esc(place)}</span>` : ''}${when ? `<span>${esc(when)}</span>` : ''}<strong>${esc(matchup)}</strong></div></div>`;
 }
+/* Projected quarterfinal bowls (until the CFP slots them on Selection Day). Rule: the No. 1 seed picks its
+   quarterfinal bowl, then No. 2, then No. 3; No. 4 gets what's left. Our guess at each pick: Big Ten / Pac-12 teams
+   take the Rose Bowl, everyone else the closest bowl to campus. The Fiesta Bowl (Dec. 30) is already in the article. */
+const QF_BOWLS = [
+  {key: 'rose', name: 'Rose Bowl Game', place: 'Pasadena, California', at: [34.16, -118.17]},
+  {key: 'cotton', name: 'Goodyear Cotton Bowl Classic', place: 'Arlington, Texas', at: [32.75, -97.09]},
+  {key: 'peach', name: 'Chick-fil-A Peach Bowl', place: 'Atlanta, Georgia', at: [33.76, -84.40]},
+  {key: 'fiesta', name: 'Vrbo Fiesta Bowl', place: 'Glendale, Arizona', at: [33.53, -112.26]},
+  {key: 'sugar', name: 'Allstate Sugar Bowl', place: 'New Orleans, Louisiana', at: [29.95, -90.08]},
+  {key: 'orange', name: 'Capital One Orange Bowl', place: 'Miami Gardens, Florida', at: [25.96, -80.24]}];
+const STATE_AT = {AL:[32.8,-86.8],AZ:[34.2,-111.7],AR:[34.9,-92.4],CA:[36.8,-119.4],CO:[39,-105.5],CT:[41.6,-72.7],FL:[28.6,-82.4],GA:[32.7,-83.4],HI:[21.3,-157.8],ID:[44.4,-114.6],IL:[40,-89.2],IN:[39.9,-86.3],IA:[42,-93.5],KS:[38.5,-98.4],KY:[37.5,-85.3],LA:[31,-92],MD:[39,-76.8],MA:[42.3,-71.8],MI:[44.3,-85.4],MN:[46.3,-94.3],MS:[32.7,-89.7],MO:[38.4,-92.5],NE:[41.5,-99.8],NV:[39.3,-116.6],NJ:[40.2,-74.7],NM:[34.4,-106.1],NY:[42.9,-75.5],NC:[35.5,-79.4],OH:[40.3,-82.8],OK:[35.6,-97.5],OR:[43.9,-120.6],PA:[40.9,-77.8],SC:[33.9,-80.9],TN:[35.9,-86.4],TX:[31.5,-99.3],UT:[39.3,-111.7],VA:[37.5,-78.8],WA:[47.4,-120.5],WV:[38.6,-80.6],WI:[44.6,-89.9],WY:[43,-107.5]};
+const qfKey = name => (QF_BOWLS.find(b => new RegExp(`\\b${b.key}\\b`, 'i').test(name || '')) || {}).key;
+const isQFGame = it => /^quarterfinals?\s+game\b/i.test(it.title || '');
+function seedTeam(pick){        // "No. 6 UCLA vs. No. 3 Ohio State" -> the better seed: {seed, name}
+  const parts = String(pick || '').split(/\s+(?:vs\.?|at)\s+/i).map(x => { const m = x.trim().match(/^No\.\s*(\d+)\s+(.+)$/i); return m ? {seed: +m[1], name: m[2].trim()} : null; }).filter(Boolean);
+  return parts.sort((a, b) => a.seed - b.seed)[0] || null;
+}
+async function prepQF(P){
+  const home = BOWL.home || (BOWL.home = {});
+  const teams = new Set();
+  P.items.filter(isQFGame).forEach(it => Object.values(it.picks).forEach(pk => { const t = seedTeam(pk); if (t) teams.add(t.name); }));
+  await Promise.all([...teams].map(findTeam).filter(t => t && !home[t.id]).map(async t => {
+    try {
+      const d = await getJSON(`${API}/teams/${t.id}`), tm = d.team || {};
+      const nx = tm.nextEvent?.[0]?.competitions?.[0], us = (nx?.competitors || []).find(c => String(c.id || c.team?.id) === String(t.id));
+      const st = tm.franchise?.venue?.address?.state || tm.venue?.address?.state || (us?.homeAway === 'home' && !nx?.neutralSite ? nx?.venue?.address?.state : '');
+      home[t.id] = {state: st || '', conf: tm.groups?.id ? String(tm.groups.id) : ''};
+    } catch (e) {}
+  }));
+}
+function guessQF(P, who){
+  const out = new Map();
+  const games = P.items.filter(isQFGame).map(it => ({it, top: seedTeam(it.picks[who] || it.picks['*'] || Object.values(it.picks)[0])})).filter(g => g.top);
+  const taken = new Set(P.items.filter(it => it.type === 'game' && it.section === 'College Football Playoff' && !isQFGame(it)).map(it => qfKey(it.title)).filter(Boolean));
+  const slotted = (BOWL.post || []).filter(e => /quarterfinal/i.test(e.competitions?.[0]?.notes?.[0]?.headline || '')).map(e => qfKey(e.competitions[0].notes[0].headline)).filter(Boolean);
+  let pool = QF_BOWLS.filter(b => (slotted.length ? slotted.includes(b.key) : ['rose', 'cotton', 'peach'].includes(b.key)) && !taken.has(b.key));
+  games.sort((a, b) => a.top.seed - b.top.seed).forEach(g => {
+    if (!pool.length) return;
+    const t = findTeam(g.top.name), h = t ? (BOWL.home?.[t.id] || {}) : {};
+    const conf = String(t && BOWL.confName?.[String(t.id)] || '');
+    const big = /big ten|pac/i.test(conf) || h.conf === '5' || h.conf === '9';
+    const at = STATE_AT[String(h.state || '').toUpperCase()] || (Object.entries(STATES).find(([k, v]) => v === h.state) || [])[0] && STATE_AT[Object.entries(STATES).find(([k, v]) => v === h.state)[0]];
+    let pickB = big && pool.find(b => b.key === 'rose');
+    if (!pickB && at) pickB = pool.slice().sort((a, b) => Math.hypot(a.at[0] - at[0], (a.at[1] - at[1]) * 0.8) - Math.hypot(b.at[0] - at[0], (b.at[1] - at[1]) * 0.8))[0];
+    if (!pickB) pickB = pool[0];
+    pool = pool.filter(b => b !== pickB);
+    out.set(g.it, pickB);
+  });
+  return out;
+}
 /* CFP rows: name every playoff game by round or bowl ("CFP First Round", "Vrbo Fiesta Bowl", ...) */
 function cfpTitle(it, round){
   const raw = String(it.title || '').trim();
@@ -2780,6 +2830,7 @@ function projectionsHTML(art, P){
     ${art.web ? `<a href="${esc(art.web)}" target="_blank" rel="noopener">Read on ESPN.com ›</a>` : ''}</div>`;
   if (an.length > 1) html += `<div class="pseg">${an.map((n, i) => `<button data-an="${i}"${i === idx ? ' class="on"' : ''}>${esc(n)}</button>`).join('')}</div>`;
   let open = false, curDate = '', round = '', pending = '';
+  const qfGuess = guessQF(P, who);
   const close = () => { if (open) { html += '</div>'; open = false; } };
   P.items.forEach(it => {
     if (it.type === 'section') { close(); pending = it.text; round = ''; curDate = ''; return; }
@@ -2793,10 +2844,10 @@ function projectionsHTML(art, P){
     let title = cfpTitle(it, round);
     const firstRound = title === 'CFP First Round';
     let qfPlace = '';
-    if (/^quarterfinals?\s+game\b/i.test(it.title || '')) {      // ESPN: "Quarterfinals Game 2" until the CFP assigns bowls to time slots
-      const q = qfBowl(ownDateOf(it) || curDate, metaTime(it.meta));
-      title = q.name || 'CFP Quarterfinal';
-      qfPlace = q.name ? '' : q.choices;
+    if (isQFGame(it)) {      // ESPN: "Quarterfinals Game 2" until the CFP assigns bowls to time slots
+      const q = qfBowl(ownDateOf(it) || curDate, metaTime(it.meta)), g = !q.name && qfGuess.get(it);
+      title = q.name || (g ? g.name : 'CFP Quarterfinal');
+      qfPlace = q.name ? '' : g ? g.place : q.choices;
     }
     const ev = postEventFor(title, it.meta);
     const a = ev?.competitions?.[0]?.venue?.address || {};
@@ -2858,8 +2909,9 @@ async function recordMap(){
   await Promise.all(['80', '81'].map(async g => {
     try {
       const d = await getJSON(`https://site.api.espn.com/apis/v2/sports/football/college-football/standings?group=${g}&season=${yr}`);
-      const walk = n => { (n?.standings?.entries || []).forEach(e => { addToCatalog(cat, e.team); const r = entryRecord(e); if (e.team?.id && r) map[String(e.team.id)] = r;
-        const vc = (e.stats || []).find(z => /^vsconf$/i.test(z.type || z.name || '')); if (e.team?.id && vc?.summary) (BOWL.conf = BOWL.conf || {})[String(e.team.id)] = vc.summary; }); (n?.children || []).forEach(walk); };
+      const walk = (n, conf) => { if (n?.standings?.entries?.length && (n.abbreviation || n.name)) conf = n.abbreviation || n.name;
+        (n?.standings?.entries || []).forEach(e => { if (e.team?.id && conf) (BOWL.confName = BOWL.confName || {})[String(e.team.id)] = conf; addToCatalog(cat, e.team); const r = entryRecord(e); if (e.team?.id && r) map[String(e.team.id)] = r;
+        const vc = (e.stats || []).find(z => /^vsconf$/i.test(z.type || z.name || '')); if (e.team?.id && vc?.summary) (BOWL.conf = BOWL.conf || {})[String(e.team.id)] = vc.summary; }); (n?.children || []).forEach(c => walk(c, conf)); };
       walk(d);
     } catch (e) {}
   }));
@@ -2913,6 +2965,7 @@ async function renderBowl(){
     return;
   }
   await fillRecords(P);
+  await Promise.race([prepQF(P), new Promise(r => setTimeout(r, 3500))]);
   if (token !== S.token) return;
   BOWL.art = art; BOWL.P = P;
   content.innerHTML = projectionsHTML(art, P);
