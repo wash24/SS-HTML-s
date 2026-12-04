@@ -1076,7 +1076,6 @@ function preLeaders(g, sum){
 function dateWord(d){
   const diff = Math.round((dayKey(d) - dayKey(Date.now())) / 864e5);
   if (diff === 0) return 'Today';
-  if (diff === 1) return 'Tomorrow';
   return d.toLocaleDateString([], { weekday:'short', month:'short', day:'numeric' });
 }
 
