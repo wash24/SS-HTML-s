@@ -1162,8 +1162,8 @@ function renderTeams(){
    per-league header with "Full Scoreboard »" · one game card per game (same box as team pages, with an F column) */
 let scTab = 'mine', scDay = 0, scMenu = false;
 const scGroup = {cfb:'top25', cbb:'top25'};
-const CFB_GROUPS = [['top25','Top 25','80'],['p5','Power 5','80'],['fbs','All FBS','80'],['acc','ACC','1'],['american','American','151'],['big12','Big 12','4'],['big10','Big Ten','5'],['cusa','C-USA','12'],['ind','FBS Independents','18'],['mac','MAC','15'],['mwc','Mountain West','17'],['pac12','Pac-12','9'],['sec','SEC','8'],['sunbelt','Sun Belt','37']];
-const CBB_GROUPS = [['top25','Top 25','50'],['p6','Power 6','50'],['d1','All Division I','50']];
+const CFB_GROUPS = [['top25','Top 25','80'],['fbs','All FBS','80'],['p5','Power Conferences','80'],['acc','ACC','1'],['american','American','151'],['big12','Big 12','4'],['big10','Big Ten','5'],['cusa','C-USA','12'],['ind','FBS Independents','18'],['mac','MAC','15'],['mwc','Mountain West','17'],['pac12','Pac-12','9'],['sec','SEC','8'],['sunbelt','Sun Belt','37']];
+const CBB_GROUPS = [['top25','Top 25','50'],['d1','All Division I','50'],['p6','Power Conferences','50']];
 /* Power filters: games with at least one school from these conferences (conference names as ESPN's standings give them) */
 const powerLoading = {};
 const POWER = {p5:{lg:'cfb', confs:['ACC','Big Ten','Big 12','Pac-12','SEC'], ids:['87']},           /* + Notre Dame */
