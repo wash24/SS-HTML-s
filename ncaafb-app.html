@@ -787,7 +787,7 @@ body.teamv .scard > .sbar{height:32px;line-height:32px;padding:0 10px;background
 <script>
 (() => {
 const API = 'https://site.api.espn.com/apis/site/v2/sports/football/college-football';
-const CONFS = [['top25','Top 25'],['80','All FBS'],['1','ACC'],['151','American'],['4','Big 12'],['5','Big Ten'],['12','C-USA'],
+const CONFS = [['top25','Top 25'],['80','All FBS'],['p5','Power 5'],['1','ACC'],['151','American'],['4','Big 12'],['5','Big Ten'],['12','C-USA'],
   ['18','Independents'],['15','MAC'],['17','Mountain West'],['9','Pac-12'],['8','SEC'],['37','Sun Belt'],
   ['81','FCS'],['57','Division II'],['d3','Division III']];
 const SMALL = {'81':1,'57':1,'d3':1};   // lower divisions: no Top 25 / FBS rank filtering
@@ -824,6 +824,20 @@ async function getJSON(url, fresh){
   S.cache[url] = {t: Date.now(), d};
   return d;
 }
+/* Power 5: ACC, Big Ten, Big 12, Pac-12, SEC teams plus Notre Dame — a game shows if either team qualifies */
+const P5_CONFS = ['1', '5', '4', '9', '8'], NOTRE_DAME = '87';
+let P5_IDS = null;
+async function p5Ids(){
+  if (P5_IDS) return P5_IDS;
+  const set = new Set([NOTRE_DAME]);
+  try {
+    const d = await loadDirectory();
+    (d.confs || []).forEach(c => { if (P5_CONFS.includes(String(c.id))) (c.teams || []).forEach(t => t?.id && set.add(String(t.id))); });
+  } catch (e) {}
+  if (set.size > 40) P5_IDS = set;
+  return set;
+}
+const isP5 = (t, ids) => !!t && (ids.has(String(t.id)) || P5_CONFS.includes(String(t.conferenceId || '')));
 function sbURL(group){
   const w = S.weeks.find(x => x.key === S.weekKey);
   let u = `${API}/scoreboard?limit=${SMALL[group] || group === '35' || group === '58' ? 1000 : 300}&groups=${group}`;
@@ -1114,7 +1128,7 @@ async function renderScores(silent){
     return;
   }
   if (!silent) content.innerHTML = pickersHTML() + '<div id="list"><div class="spin"></div></div>';
-  const group = tab === 'all' && S.conf !== 'top25' ? S.conf : '80';
+  const group = tab === 'all' && S.conf !== 'top25' && S.conf !== 'p5' ? S.conf : '80';
   try {
     let evs;
     if (group === 'd3') {
@@ -1130,6 +1144,11 @@ async function renderScores(silent){
     evs = evs.filter(e => e.competitions?.[0]);
     evs.forEach(e => { S.ev[e.id] = e; });
     if (tab === 'all' && S.conf === 'top25') evs = evs.filter(e => { const s = sides(e); return rankOf(s.away) || rankOf(s.home); });
+    if (tab === 'all' && S.conf === 'p5') {
+      const ids = await p5Ids();
+      if (token !== S.token) return;
+      evs = evs.filter(e => (e.competitions[0].competitors || []).some(c => isP5(c.team, ids)));
+    }
     if (tab === 'top') evs = evs.filter(isTopGame);
     if (tab === 'my') {
       const ids = new Set(S.my.map(t => String(t.id)));
@@ -3173,7 +3192,7 @@ content.addEventListener('click', e => {
 });
 
 /* -- top-level pages from the side menu -- */
-const STAND_CONFS = CONFS.filter(c => !/^(top25|80)$/.test(c[0]) && !SMALL[c[0]]);   // FBS conferences only
+const STAND_CONFS = CONFS.filter(c => !/^(top25|80|p5)$/.test(c[0]) && !SMALL[c[0]]);   // FBS conferences only
 S.sconf = store.get('cfb.sconf', '8'); S.poll = 0;
 async function renderPage(){
   const token = ++S.token, view = S.view;
