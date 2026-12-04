@@ -1985,7 +1985,7 @@ async function loadTeam(silent){
   }
   recordLine();
   renderTeam(silent);
-  if (!BOWL.rec) recordMap().then(() => { if (T.id === id && S.view === 'team' && T.tab === 'club') renderTeam(true); });
+  if (!BOWL.rec) recordMap().then(() => { if (T.id === id && S.view === 'team' && /^(club|sched|stats)$/.test(T.tab)) renderTeam(true); });
   if (evs.some(e => evState(e) === 'in')) T.timer = setTimeout(() => { if (S.view === 'team' && !document.hidden) loadTeam(true); }, 30000);
 }
 function teamHeader(){
@@ -2003,6 +2003,18 @@ function teamHeader(){
     tt.scrollLeft = on === first ? 0 : on.offsetLeft - (tt.clientWidth - on.offsetWidth) / 2;
   }
 }
+/* last resort: count regular-season wins/losses against teams from our own conference (standings rosters) */
+function confByOpponents(evs){
+  const cn = BOWL.confName || {}, mine = cn[String(T.id)];
+  if (!mine) return '';
+  let w = 0, l = 0;
+  evs.filter(e => evState(e) === 'post' && !/championship|bowl|playoff/i.test(evComp(e).notes?.[0]?.headline || '') && (e.seasonType?.type ?? 2) !== 3).forEach(e => {
+    const opp = (evComp(e).competitors || []).find(c => String(c.id || c.team?.id) !== String(T.id));
+    if (!opp || cn[String(opp.id || opp.team?.id)] !== mine) return;
+    const r = result(e).wl; if (r === 'W') w++; else if (r === 'L') l++;
+  });
+  return w + l ? `${w}-${l}` : '';
+}
 function recordLine(){
   const t = T.team || {}, evs = T.events || [];
   // overall record: ESPN's own summary first, then count this season's finals
@@ -2016,7 +2028,11 @@ function recordLine(){
   });
   if (!tot) tot = `${w}-${l}`;
   // conference record: vsconf summary, else counted from conference games
-  let conf = items.find(x => /vsconf|conf/i.test(x.type || ''))?.summary || t.confRec || (BOWL.conf && BOWL.conf[T.id]) || (flagged || !evs.some(e => evState(e) === 'post') ? `${cw}-${cl}` : '');
+  // ESPN's standings come first; a "0-0" from a team that has played finals is treated as missing
+  const played = evs.some(e => evState(e) === 'post');
+  const real = r => r && !(played && /^0-0(-0)?$/.test(String(r).trim())) ? r : '';
+  let conf = real(BOWL.conf && BOWL.conf[T.id]) || real(items.find(x => /vsconf|conf/i.test(x.type || ''))?.summary) || real(t.confRec)
+    || real(flagged ? `${cw}-${cl}` : '') || real(confByOpponents(evs)) || (!played ? '0-0' : '');
   const cn = CONF_SHORT[t.confId] || ((t.standingSummary || '').match(/\bin (.+?)(?:\s+-\s+|$)/) || [])[1] || '';
   const indep = /^Ind/i.test(cn) || String(t.confId) === '18' || /independent/i.test(t.standingSummary || '');
   const confTxt = indep ? ' Independent' : (cn && conf ? `, ${conf} ${cn}` : '');
