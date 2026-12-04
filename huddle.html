@@ -63,7 +63,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--flame);outline-offs
 .team-row .rk{font-size:8.5px;opacity:.8;margin-right:2px}
 .team-row .sc{font-weight:500;min-width:16px;font-size:13px;text-align:right}
 .team-row .rec{font-size:10px;font-weight:300;opacity:.85;margin-left:2px;top:-1.1px}  /* lift the smaller record so it centers on the abbreviation instead of sitting on its baseline */
-.team-row.loser{opacity:.62}
+.team-row.loser{opacity:1}
 
 /* ---------- Views ---------- */
 .views{flex:1;min-height:0;position:relative}
@@ -733,6 +733,12 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--flame);outline-offs
 .ap-cnt i{font-style:normal;font-size:28px;line-height:1;color:rgba(255,255,255,.85)}
 .ap-crumb{align-self:flex-start;margin:8px 0 -2px;padding:4px 2px;font-family:var(--font-display);font-size:19px;color:rgba(255,255,255,.85)}
 .ap-crumb span{font-size:24px;margin-right:2px}
+
+/* no "lift" drop shadows on boxes anywhere */
+.game,.tile,.trow,.tlead,.tcard,.sc-card,.gd-card,.gd-teams,.drawer-bar button,.dbtn.close,.ap-head,.ap-row .ap-chk,.sc-chip,.tw-av,
+.tpage .tp-body > .gb,.tpage .stand,.tpage .sch-row{box-shadow:none}
+.sc-chip[aria-pressed="true"]{box-shadow:inset 0 -3px 0 var(--flame)}
+#drawerList .trow.lifted{box-shadow:0 6px 16px rgba(0,0,0,.55)}
 </style>
 <style>
 /* Home-screen app fit.
@@ -1032,9 +1038,34 @@ function topGameScore(g, mine){
   }
   return sc;
 }
+/* What counts as a top game. Nothing qualifies just for being on tonight's schedule:
+   - one of my teams is playing, or it's a postseason game (playoffs, bowls, tournaments)
+   - college: ranked vs ranked, a top-10 team, or a ranked team in a close finish
+   - pros: two winning teams (60%+ after 6 games), NFL prime time on national TV,
+     NBA/NHL/EPL on marquee national TV with a winning team, or any close game late */
+const MARQUEE_TV = /^(ESPN|ABC|CBS|NBC|FOX|TNT|Prime Video|Peacock|Netflix)$/i;
+const recPct = r => { const n = String(r||'').split(/[-–]/).map(Number); if(n.length<2 || n.some(isNaN)) return null;
+  const gp = n.reduce((a,b)=>a+b,0); return gp>=6 ? n[0]/gp : null; };
+function thriller(g){
+  if(!g.live) return false;
+  const reg = (LG[g.lg]||{}).periods || 4, margin = Math.abs(Number(g.a.sc) - Number(g.h.sc));
+  const close = ({nfl:8, cfb:8, nba:6, cbb:6, mlb:1, nhl:1, epl:1})[g.lg] ?? 3;
+  const late = g.lg==='mlb' ? (g.period||0) >= 8 : (g.period||0) >= reg;
+  return late && margin <= close;
+}
+function isTopGame(g, mine){
+  if(gameHasMine(g, mine) || g.post) return true;
+  const ra = g.a.rank||99, rh = g.h.rank||99;
+  if((LG[g.lg]||{}).college) return (ra<=25 && rh<=25) || Math.min(ra,rh)<=10 || (Math.min(ra,rh)<=25 && thriller(g));
+  const good = p => p!=null && p>=.6, pa = recPct(g.a.rec), ph = recPct(g.h.rec), tv = MARQUEE_TV.test(g.tv||'');
+  if(good(pa) && good(ph)) return true;
+  if(g.lg==='nfl' && tv && +new Date(g.date).toLocaleString('en-US',{hour:'numeric',hour12:false,timeZone:'America/New_York'}) >= 19) return true;
+  if(['nba','nhl','epl'].includes(g.lg) && tv && (good(pa) || good(ph))) return true;
+  return thriller(g);
+}
 function topGames(list){
   const mine = myTeamKeys(), act = activeLeagues();
-  return list.filter(g => act.includes(g.lg) && isToday(g))
+  return list.filter(g => act.includes(g.lg) && isToday(g) && isTopGame(g, mine))
     .map(g => [topGameScore(g, mine), g])
     .sort((x,y) => y[0]-x[0] || new Date(x[1].date)-new Date(y[1].date))
     .map(x => x[1]);
@@ -1089,7 +1120,7 @@ function renderTicker(){
   $('#ticker').innerHTML = list.length ? list.map(g => `<div class="game${tickerSlot(g)}"${gameAttr(g)}>
     <div class="game-status">${statusParts(g).map(s=>`<span>${esc(s)}</span>`).join('')}</div>
     ${teamRow(g.a,g)}${teamRow(g.h,g)}</div>`).join('')
-    : `<div class="ticker-empty">No games today</div>`;
+    : `<div class="ticker-empty">No top games today</div>`;
 }
 function bigCard(st){
   const pressed = starred.has(st.title);
