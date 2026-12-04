@@ -1162,8 +1162,12 @@ function renderTeams(){
    per-league header with "Full Scoreboard »" · one game card per game (same box as team pages, with an F column) */
 let scTab = 'mine', scDay = 0, scMenu = false;
 const scGroup = {cfb:'top25', cbb:'top25'};
-const CFB_GROUPS = [['top25','Top 25','80'],['fbs','All FBS','80'],['acc','ACC','1'],['american','American','151'],['big12','Big 12','4'],['big10','Big Ten','5'],['cusa','C-USA','12'],['ind','FBS Independents','18'],['mac','MAC','15'],['mwc','Mountain West','17'],['pac12','Pac-12','9'],['sec','SEC','8'],['sunbelt','Sun Belt','37']];
-const CBB_GROUPS = [['top25','Top 25','50'],['d1','All Division I','50']];
+const CFB_GROUPS = [['top25','Top 25','80'],['p5','Power 5','80'],['fbs','All FBS','80'],['acc','ACC','1'],['american','American','151'],['big12','Big 12','4'],['big10','Big Ten','5'],['cusa','C-USA','12'],['ind','FBS Independents','18'],['mac','MAC','15'],['mwc','Mountain West','17'],['pac12','Pac-12','9'],['sec','SEC','8'],['sunbelt','Sun Belt','37']];
+const CBB_GROUPS = [['top25','Top 25','50'],['p6','Power 6','50'],['d1','All Division I','50']];
+/* Power filters: games with at least one school from these conferences (conference names as ESPN's standings give them) */
+const powerLoading = {};
+const POWER = {p5:{lg:'cfb', confs:['ACC','Big Ten','Big 12','Pac-12','SEC'], ids:['87']},           /* + Notre Dame */
+               p6:{lg:'cbb', confs:['ACC','Big East','Big Ten','Big 12','Pac-12','SEC'], ids:[]}};
 const scCache = {};                       /* `${lg}|${group}|${yyyymmdd}` -> {list, t} */
 const dayFrom = off => { const d = new Date(); d.setHours(12,0,0,0); d.setDate(d.getDate()+off); return d; };
 const scGroups = lg => lg==='cfb' ? CFB_GROUPS : lg==='cbb' ? CBB_GROUPS : null;
@@ -1250,6 +1254,15 @@ function scoresView(scTab, scDay, scMenu, tp){
     if(!isMine && scGroups(k) && scGroup[k]==='top25'){
       const best = g => Math.min(g.a.rank||99, g.h.rank||99);
       list = list.filter(g => best(g) <= 25).sort((x,y) => (y.live-x.live) || best(x)-best(y) || new Date(x.date)-new Date(y.date));
+    }
+    /* Power 5 / Power 6: needs each school's conference, which the team list (standings) carries */
+    const pw = !isMine && POWER[scGroup[k]];
+    if(pw){
+      const ts = teamCache[k];
+      if(!ts){ powerLoading[k] = powerLoading[k] || getTeams(k).then(scoresChanged); pending = true; continue; }
+      const ok = new Set(ts.filter(t => pw.confs.includes(t.conf) || pw.ids.includes(String(t.id))).map(t => String(t.id)));
+      list = list.filter(g => ok.has(String(g.a.id)) || ok.has(String(g.h.id)))
+                 .sort((x,y) => (y.live-x.live) || new Date(x.date)-new Date(y.date));
     }
     if(!list.length) continue;
     const grpName = !isMine && scGroups(k) ? ' · '+(scGroups(k).find(x=>x[0]===scGroup[k])||[,''])[1] : '';
