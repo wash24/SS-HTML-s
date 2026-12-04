@@ -105,7 +105,9 @@ body.drawer-open #scrim{display:block}
 body.stream #band{display:none}
 
 /* content */
-#content{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+#content{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+/* the same bottom buffer on every page */
+#content::after,.gbody::after{content:"";display:block;height:calc(44px + env(safe-area-inset-bottom))}
 
 /* pickers */
 .pickers{display:flex;gap:1px;padding:14px 15px 2px}
@@ -237,7 +239,6 @@ body.teamv #content{background:linear-gradient(#f4f5f7,#eef0f3 60%,#eceef1)}
 .tmid .tt span{font-size:13px;color:#666}
 .tmid .tt .s{display:block;font-size:24px;font-weight:700;color:#222;line-height:1.1}
 .tmid .tt .s.lose{color:#9a9a9a}
-.tmid .tt.lose b{color:#9a9a9a}
 /* winner arrow: small triangle beside the winning score, on the side facing the middle, pointing at the score */
 .tmid .tt .s.won{position:relative;display:block}
 .tmid .tt .s.won::after{content:"";position:absolute;top:50%;margin-top:-6px;border-top:6px solid transparent;border-bottom:6px solid transparent}
@@ -555,7 +556,7 @@ body.ingame #app{transform:translateX(-28%)}
   text-shadow:0 1px 0 #fff;white-space:nowrap}
 #gTabs button + button::before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:1px;background:#d2d2d2;box-shadow:1px 0 0 #fff}
 #gTabs button.on{color:#2b2b2b}
-.gbody{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:calc(24px + env(safe-area-inset-bottom));
+.gbody{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
   -webkit-user-select:text;user-select:text}
 
 /* story */
@@ -2013,9 +2014,7 @@ function recordLine(){
 function seasonOver(){
   let w = parseInt(String(T.ownRec || '').split('-')[0], 10);
   if (isNaN(w)) w = (T.events || []).filter(e => evState(e) === 'post' && result(e).wl === 'W').length;
-  if (w >= 6) return 'TBA';
-  const now = new Date(), yr = (+S.season || (now.getMonth() < 7 ? now.getFullYear() - 1 : now.getFullYear())) + 1;
-  return `${yr} Season`;
+  return w >= 6 ? 'TBA' : '';
 }
 function featuredHTML(){
   const evs = T.events || [];
@@ -2248,8 +2247,7 @@ function teamStatsTab(){
   const v = lazy('stats', () => teamSeasonCats(T.id, yr));
   if (v === undefined) return '<div class="spin"></div>';
   const body = v ? seasonTables(v, yr, true) : '';
-  return body ? body + '<div class="sfoot">Season leaders through the most recent game.</div>'
-              : '<div class="gempty"><b>Stats</b>Season stats are not available for this team yet.</div>';
+  return body || '<div class="gempty"><b>Stats</b>Season stats are not available for this team yet.</div>';
 }
 const teamCell = (t, extra = '') => `<span class="tcell">${extra}${logoOf(t) ? `<img src="${esc(logoOf(t))}" alt="">` : ''}${esc(t?.location || t?.shortDisplayName || t?.abbreviation || '')}</span>`;
 async function fetchStandings(conf, yr){
@@ -2657,10 +2655,10 @@ function parseProjections(html){
     }
     if (DATE.test(l.text) && l.text.length < 40 && !TIME_RE.test(l.text)) { push({type: 'date', text: l.text}); cur = null; return; }
     if ((l.bold || l.head) && !l.ital) {
-      if (!/\bgame\s*\d/i.test(l.text) && (/playoff|^cfp|first round|quarterfinal|semifinal|championship|bowl season|bowl schedule|bowl games/i.test(l.text) && (l.head || !/bowl$/i.test(l.text) && l.text.length < 60 && !/ bowl\b/i.test(l.text.replace(/bowl (season|schedule|games)/i, ''))))) {
-        section = /playoff|^cfp|first round|quarterfinal|semifinal|championship/i.test(l.text) ? 'College Football Playoff' : 'Bowl Games';
+      if (!/\bgame\s*\d/i.test(l.text) && (/playoff|^cfp|first[- ]round|quarterfinal|semifinal|championship|bowl season|bowl schedule|bowl games/i.test(l.text) && (l.head || !/bowl$/i.test(l.text) && l.text.length < 60 && !/ bowl\b/i.test(l.text.replace(/bowl (season|schedule|games)/i, ''))))) {
+        section = /playoff|^cfp|first[- ]round|quarterfinal|semifinal|championship/i.test(l.text) ? 'College Football Playoff' : 'Bowl Games';
         if (out.items.filter(x => x.type === 'section').pop()?.text !== section) push({type: 'section', text: section});
-        if (/^(cfp )?(first round|quarterfinals?|semifinals?|national championship)/i.test(l.text)) { push({type: 'round', text: l.text.replace(/\s*\(.*$/, '').replace(/\s*[:,-]\s*[A-Z][a-z]{2}.*$/, '')}); cur = null; return; }
+        if (/^(cfp )?(first[- ]round|quarterfinals?|semifinals?|national championship)/i.test(l.text)) { push({type: 'round', text: l.text.replace(/\s*\(.*$/, '').replace(/\s*[:,-]\s*[A-Z][a-z]{2}.*$/, '')}); cur = null; return; }
         if (out.items.filter(x => x.type === 'section').pop()?.text !== section) push({type: 'section', text: section});
         cur = null; return;
       }
@@ -2740,6 +2738,40 @@ function teamWithRecord(raw){
 function bowlRow(title, place, when, matchup, extra = ''){
   return `<div class="bwr"${extra}><div class="bwx"><b>${esc(title)}</b>${place ? `<span>${esc(place)}</span>` : ''}${when ? `<span>${esc(when)}</span>` : ''}<strong>${esc(matchup)}</strong></div></div>`;
 }
+/* CFP rows: name every playoff game by round or bowl ("CFP First Round", "Vrbo Fiesta Bowl", ...) */
+function cfpTitle(it, round){
+  const raw = String(it.title || '').trim();
+  if (/first[- ]round/i.test(raw) || (!raw && /first[- ]round/i.test(round))) return 'CFP First Round';
+  if (raw) return raw;
+  if (/quarterfinal/i.test(round)) return 'CFP Quarterfinal';
+  if (/semifinal/i.test(round)) return 'CFP Semifinal';
+  if (/championship/i.test(round)) return 'CFP National Championship';
+  return it.section === 'College Football Playoff' ? 'CFP First Round' : 'Bowl Game';
+}
+function ownDateOf(it){
+  return it.meta.map(x => (String(x).match(/\b([A-Z][a-z]{2,8})\.?\s+(\d{1,2})\b/) || [])[0]).find(x => x && MONTHS[x.slice(0, 3).toLowerCase()] != null);
+}
+/* "Quarterfinals Game N": once ESPN's bowl schedule puts a quarterfinal bowl in that date/time slot, use its name;
+   until then list the bowls still to be slotted (e.g. "Cotton, Peach or Rose Bowl"). */
+const bowlName = h => String(h || '').replace(/^.*?\bquarterfinal\s+at\s+(the\s+)?/i, '').replace(/\s+(presented|powered|brought)\s+by\b.*$/i, '').trim();
+function qfBowl(dateText, tm){
+  const qf = (BOWL.post || []).filter(e => /quarterfinal/i.test(e.competitions?.[0]?.notes?.[0]?.headline || ''));
+  const [d, t] = projDateTime(dateText, tm).split(' | ');
+  const hit = qf.find(e => {
+    if (e.competitions?.[0]?.timeValid === false || t === 'TBA') return false;
+    const x = new Date(e.date);
+    const et = x.toLocaleTimeString('en-US', {timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit'});
+    const ed = x.toLocaleDateString('en-US', {timeZone: 'America/New_York', month: 'long', day: 'numeric', year: 'numeric'});
+    return et === t && (d === 'TBA' || ed === d);
+  });
+  if (hit) return {name: bowlName(hit.competitions[0].notes[0].headline), choices: ''};
+  const sameDay = e => d === 'TBA' || new Date(e.date).toLocaleDateString('en-US', {timeZone: 'America/New_York', month: 'long', day: 'numeric', year: 'numeric'}) === d;
+  const open = qf.filter(e => e.competitions?.[0]?.timeValid === false && sameDay(e))
+    .map(e => bowlName(e.competitions[0].notes[0].headline).replace(/^(Goodyear|Chick-fil-A|Vrbo|Allstate|Capital One)\s+/i, '').replace(/\s+Bowl\b.*$/i, '').replace(/\s+Classic$/i, ''))
+    .filter(Boolean).sort();
+  const choices = open.length > 1 ? `${open.slice(0, -1).join(', ')} or ${open[open.length - 1]} Bowl` : '';
+  return {name: '', choices};
+}
 function projectionsHTML(art, P){
   const an = P.analysts;
   const idx = Math.min(S.analyst, Math.max(0, an.length - 1)), who = an[idx];
@@ -2758,13 +2790,19 @@ function projectionsHTML(art, P){
     const pk = it.picks[who] || it.picks['*'] || Object.values(it.picks)[0] || '';
     const parts = String(pk).match(/^(.+?)\s+(?:vs\.?|at)\s+(.+)$/i);
     const matchup = parts ? `${teamWithRecord(parts[1])} vs. ${teamWithRecord(parts[2])}` : pk;
-    const title = it.title || (round ? `CFP ${round.replace(/\b[a-z]/g, c => c.toUpperCase())}` : 'College Football Playoff');
+    let title = cfpTitle(it, round);
+    const firstRound = title === 'CFP First Round';
+    let qfPlace = '';
+    if (/^quarterfinals?\s+game\b/i.test(it.title || '')) {      // ESPN: "Quarterfinals Game 2" until the CFP assigns bowls to time slots
+      const q = qfBowl(ownDateOf(it) || curDate, metaTime(it.meta));
+      title = q.name || 'CFP Quarterfinal';
+      qfPlace = q.name ? '' : q.choices;
+    }
     const ev = postEventFor(title, it.meta);
     const a = ev?.competitions?.[0]?.venue?.address || {};
     const evPlace = [a.city, STATES[a.state] || a.state].filter(Boolean).join(', ');
-    const place = metaPlace(it.meta) || evPlace || (/first round/i.test(round) ? 'Campus site' : '');
-    const ownDate = it.meta.map(x => (String(x).match(/\b([A-Z][a-z]{2,8})\.?\s+(\d{1,2})\b/) || [])[0]).find(x => x && MONTHS[x.slice(0, 3).toLowerCase()] != null);
-    let when = projDateTime(ownDate || curDate, metaTime(it.meta));
+    const place = metaPlace(it.meta) || evPlace || qfPlace || (firstRound ? 'Campus site' : '');
+    let when = projDateTime(ownDateOf(it) || curDate, firstRound ? '' : metaTime(it.meta));   // first-round times aren't tied to specific games
     if (ev && /TBA/.test(when)) {               // fill whatever the article left open from ESPN's bowl schedule
       const d = new Date(ev.date), [dd, tt] = when.split(' | ');
       const evD = d.toLocaleDateString('en-US', {month: 'long', day: 'numeric', year: 'numeric'});
