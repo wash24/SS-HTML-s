@@ -671,7 +671,7 @@ function renderSport(sport){
   // Top 25 with no ranked games in view (e.g. a season opener between unranked teams): show everything rather than an empty page
   if (CONFS[sport.key] && games && f === 'top25') { const ranked = games.filter(g => g.teams.some(t => t.rank)); if (ranked.length) games = ranked; }
   else if (CONFS[sport.key] && f !== CONFS[sport.key].all[0]) games = state.confData[sport.key + ':' + f];
-  const more = sport.page ? `<a class="more" href="${esc(sport.page)}">Full ${esc(sport.name)} Scoreboard ›</a>` : '';
+  const more = '';
   if (!games) {
     if (state.errors[sport.key]) el.innerHTML = `<div class="empty">Couldn't reach ${esc(sport.name)} scores. Check your connection and try again.<br><button class="btn" onclick="refresh()">Try Again</button></div>${more}`;
     return;
