@@ -1832,7 +1832,7 @@ function renderStandings(p){
   let groups = leafGroups(data);
   if(p.type==='team'){
     const i = groups.findIndex(g => g.entries.some(e => String((e.team||{}).id)===String(p.id)));
-    if(i>0) groups = [groups[i], ...groups.slice(0,i), ...groups.slice(i+1)];
+    if(i>=0) groups = [groups[i]];   /* a team page shows only that team's own conference / division */
   }
   return groups.length ? groups.map(g => standingsTable(g, p.lg, p.id)).join('') : `<div class="tp-empty">No standings available yet.</div>`;
 }
