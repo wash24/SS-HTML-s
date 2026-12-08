@@ -2957,9 +2957,8 @@ function projectionsHTML(art, P){
 }
 const STATES = {AL:'Alabama',AK:'Alaska',AZ:'Arizona',AR:'Arkansas',CA:'California',CO:'Colorado',CT:'Connecticut',DE:'Delaware',DC:'District of Columbia',FL:'Florida',GA:'Georgia',HI:'Hawaii',ID:'Idaho',IL:'Illinois',IN:'Indiana',IA:'Iowa',KS:'Kansas',KY:'Kentucky',LA:'Louisiana',ME:'Maine',MD:'Maryland',MA:'Massachusetts',MI:'Michigan',MN:'Minnesota',MS:'Mississippi',MO:'Missouri',MT:'Montana',NE:'Nebraska',NV:'Nevada',NH:'New Hampshire',NJ:'New Jersey',NM:'New Mexico',NY:'New York',NC:'North Carolina',ND:'North Dakota',OH:'Ohio',OK:'Oklahoma',OR:'Oregon',PA:'Pennsylvania',RI:'Rhode Island',SC:'South Carolina',SD:'South Dakota',TN:'Tennessee',TX:'Texas',UT:'Utah',VT:'Vermont',VA:'Virginia',WA:'Washington',WV:'West Virginia',WI:'Wisconsin',WY:'Wyoming'};
 function slateHTML(evs){
-  let html = `<div class="bwhead"><b>${esc(String(S.season || ''))} Bowl Schedule</b><span>Official bowl matchups</span></div>`;
-  const isCFP = e => /playoff|cfp|national championship/i.test(e.competitions?.[0]?.notes?.[0]?.headline || '');
-  const groups = [['College Football Playoff', evs.filter(isCFP)], ['Bowl Games', evs.filter(e => !isCFP(e))]];
+  let html = `<div class="bwhead"><b>${esc(String(S.season || ''))} Bowl Schedule</b></div>`;
+  const groups = [['Bowl Games', evs.slice()]];      // playoff games sit in the one list, by date
   groups.forEach(([label, list]) => {
     if (!list.length) return;
     html += `<div class="bwsec">${label}</div><div class="bwlist">`;
