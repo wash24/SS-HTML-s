@@ -553,12 +553,14 @@ function normalize(sport, ev){
   } else if (st.state === 'in') {
     label = st.shortDetail;
     blurb = (c.situation && c.situation.lastPlay && c.situation.lastPlay.text) || (c.situation && c.situation.downDistanceText) || '';
+    // Premier League has no last-play feed: keep the stadium strip from the pregame box while it's live
+    if (!blurb && sport.key === 'epl') blurb = [psLabel, c.venue && c.venue.fullName].filter(Boolean).join(' - ');
   } else {
     label = st.name === 'STATUS_SCHEDULED' || genericPre ? `${md(date)}: ${hm(date)}` : `${md(date)}: ${st.shortDetail}`;
     const tv = c.broadcasts && c.broadcasts[0] && c.broadcasts[0].names && c.broadcasts[0].names.join('/');
     const venue = c.venue && c.venue.fullName;
     blurb = [psLabel, venue].filter(Boolean).join(' - ');
-    if (!postseason && c.notes && c.notes[0] && c.notes[0].headline) blurb = c.notes[0].headline + (blurb ? ' · ' + blurb : '');
+    if (!postseason && c.notes && c.notes[0] && c.notes[0].headline) blurb = c.notes[0].headline + (blurb ? ' - ' + blurb : '');
   }
   if (!blurb && !postseason && c.notes && c.notes[0]) blurb = c.notes[0].headline;
   const scores = teams.map(t => +t.score || 0);
