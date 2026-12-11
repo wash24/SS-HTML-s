@@ -2100,14 +2100,42 @@ function recordLine(){
   T.ownRec = tot;
   return `<div class="trank"><span>${esc(tot)}${esc(confTxt)}</span></div>`;
 }
-/* No games left: bowl-eligible teams (6+ wins) are still waiting on a bowl, everyone else is done until next year. */
+/* Postseason games: bowls and CFP games (conference title games are regular season). */
+const evNote = e => String(evComp(e).notes?.[0]?.headline || e.competitions?.[0]?.notes?.[0]?.headline || '');
+const isCFPGame = e => /playoff|\bcfp\b|national championship/i.test(evNote(e));
+const isBowlGame = e => (e.seasonType?.type ?? e.season?.type) === 3 || /\bbowl\b/i.test(evNote(e)) || isCFPGame(e);
+/* Bowl matchups are announced on Selection Sunday (first Sunday in December); after that nobody is "waiting on a bowl". */
+function bowlsAnnounced(){
+  const yr = +S.season || (new Date().getMonth() < 7 ? new Date().getFullYear() - 1 : new Date().getFullYear());
+  const d = new Date(yr, 11, 1); while (d.getDay() !== 0) d.setDate(d.getDate() + 1);
+  d.setDate(d.getDate() + 1);                       // the day after Selection Sunday
+  return Date.now() >= d.getTime();
+}
+/* Next-game box when nothing follows the main game: a 6+ win team with no bowl yet shows TBA until bowls are
+   announced; teams with a bowl/CFP game, and everyone else, get an empty box. */
 function seasonOver(){
+  const evs = T.events || [];
+  if (evs.some(isBowlGame) || bowlsAnnounced()) return '';
   let w = parseInt(String(T.ownRec || '').split('-')[0], 10);
-  if (isNaN(w)) w = (T.events || []).filter(e => evState(e) === 'post' && result(e).wl === 'W').length;
+  if (isNaN(w)) w = evs.filter(e => evState(e) === 'post' && result(e).wl === 'W').length;
   return w >= 6 ? 'TBA' : '';
 }
+/* The game after the main one. A bowl ends the season (empty box). In the CFP a later round only shows once the
+   team has won its current game; a loss ends it. */
+function nextGameAfter(evs, fi){
+  const e = evs[fi], nx = evs[fi + 1] || null;
+  if (!e) return null;
+  if (isBowlGame(e)) {
+    if (!isCFPGame(e) || evState(e) !== 'post' || result(e).wl !== 'W') return null;
+    return nx;
+  }
+  return nx;
+}
 function featuredHTML(){
-  const evs = T.events || [];
+  let evs = T.events || [];
+  // a bowl or a CFP loss ends the season: ignore any later placeholder games ESPN still lists
+  const endIdx = evs.findIndex(e => isBowlGame(e) && evState(e) === 'post' && (!isCFPGame(e) || result(e).wl !== 'W'));
+  if (endIdx >= 0) evs = evs.slice(0, endIdx + 1);
   if (!evs.length) return '<div class="msg"><b>No games scheduled</b></div>';
   let fi = evs.findIndex(e => evState(e) === 'in');
   if (fi < 0) fi = evs.findIndex(e => evState(e) === 'pre');
@@ -2128,7 +2156,7 @@ function featuredHTML(){
     <div class="tmid">${img(away)}${side(away, 'l')}<div class="at">${comp.neutralSite ? 'vs' : '@'}</div>${side(home, 'r')}${img(home)}</div>
     <div class="tven">${esc(venue)}</div></div>`;
   const prevIdx = (() => { for (let i = fi - 1; i >= 0; i--) if (evState(evs[i]) === 'post') return i; return st === 'post' && fi > 0 ? fi - 1 : -1; })();
-  const prev = prevIdx >= 0 ? evs[prevIdx] : (T.prior || null), next = evs[fi + 1] || null;
+  const prev = prevIdx >= 0 ? evs[prevIdx] : (T.prior || null), next = nextGameAfter(evs, fi);
   const mini = (ev, kind) => {
     if (!ev) return `<div class="${kind}"><span class="none">${kind === 'mp' ? 'No previous game' : seasonOver()}</span></div>`;
     const {them} = sides2(ev), lg = logoOf(them.team);
