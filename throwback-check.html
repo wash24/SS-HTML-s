@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Throwback Logo Check</title>
+<style>
+:root{--bg:#0a0a0a;--row:#17191d;--line:#2a2d33;--ink:#f2f2f2;--sub:#9aa1ab;--warn:#ffb21f;--font:"Helvetica Neue",Helvetica,Arial,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);padding:16px max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px))}
+h1{font-size:20px;margin:0 0 4px}
+p{margin:0 0 12px;font-size:13px;line-height:1.4;color:var(--sub);max-width:60ch}
+.bar{position:sticky;top:0;z-index:2;display:flex;gap:8px;flex-wrap:wrap;padding:8px 0;background:var(--bg)}
+input,select{font:15px var(--font);padding:8px 10px;border:1px solid var(--line);background:var(--row);color:var(--ink);min-width:0}
+input{flex:1 1 180px}
+.count{font-size:12px;color:var(--sub);align-self:center}
+.list{display:flex;flex-direction:column;gap:4px}
+.r{display:grid;grid-template-columns:44px minmax(0,1fr) 56px 56px;align-items:center;gap:10px;padding:6px 10px;background:var(--row);border:1px solid var(--line)}
+.r .id{font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums}
+.r .nm{font-size:14px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.r .nm small{display:block;font-weight:400;font-size:11px;color:var(--sub)}
+.r img{width:56px;height:56px;object-fit:contain;background:#2d6a3e;padding:4px}
+.r.unk .nm{color:var(--warn)}
+.hd{display:grid;grid-template-columns:44px minmax(0,1fr) 56px 56px;gap:10px;padding:0 10px 4px;font-size:11px;letter-spacing:.5px;text-transform:uppercase;color:var(--sub)}
+.hd span:nth-child(n+3){text-align:center}
+</style>
+</head>
+<body>
+<h1>Throwback Logo Check</h1>
+<p>Each row shows ESPN's team ID, the school that ID belongs to today, its 2013 throwback logo, and its current logo. If the two logos are different schools, that ID needs fixing. Rows in amber have no school name in today's team list.</p>
+<div class="bar">
+  <input id="q" type="search" placeholder="Search school or ID" aria-label="Search school or ID">
+  <select id="f" aria-label="Show"><option value="all">All logos</option><option value="unk">Only unmatched IDs</option></select>
+  <span class="count" id="n"></span>
+</div>
+<div class="hd"><span>ID</span><span>School today</span><span>2013</span><span>Now</span></div>
+<div class="list" id="list"><p>Loading…</p></div>
+<script>
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+const API = 'https://site.api.espn.com/apis/site/v2/sports/';
+let rows = [];
+async function teams(path){
+  try {
+    const j = await (await fetch(API + path + '/teams?limit=1000')).json();
+    return ((j.sports || [])[0]?.leagues || [])[0]?.teams?.map(t => t.team) || [];
+  } catch (e) { return []; }
+}
+(async () => {
+  let map = {};
+  try { map = ((await (await fetch('throwback-logos.json', { cache: 'no-cache' })).json()).leagues || {}).ncaa || {}; } catch (e) {}
+  const names = {};
+  const [fb, bb] = await Promise.all([teams('football/college-football'), teams('basketball/mens-college-basketball')]);
+  [...fb, ...bb].forEach(t => { if (t && t.id && !names[t.id]) names[t.id] = { name: t.displayName || t.location, abbr: t.abbreviation }; });
+  rows = Object.keys(map).sort((a, b) => (names[a]?.name || 'zzz' + a).localeCompare(names[b]?.name || 'zzz' + b))
+    .map(id => ({ id, src: map[id], name: names[id]?.name || '', abbr: names[id]?.abbr || '' }));
+  draw();
+})();
+function draw(){
+  const q = document.getElementById('q').value.trim().toLowerCase(), f = document.getElementById('f').value;
+  const list = rows.filter(r => (!q || r.id.includes(q) || r.name.toLowerCase().includes(q) || r.abbr.toLowerCase() === q) && (f === 'all' || !r.name));
+  document.getElementById('n').textContent = `${list.length} of ${rows.length}`;
+  document.getElementById('list').innerHTML = list.map(r => `<div class="r${r.name ? '' : ' unk'}"><span class="id">${esc(r.id)}</span>
+    <span class="nm">${esc(r.name || 'No school with this ID today')}${r.abbr ? `<small>${esc(r.abbr)}</small>` : ''}</span>
+    <img src="${esc(r.src)}" alt="2013 logo for ID ${esc(r.id)}" loading="lazy">
+    <img src="https://a.espncdn.com/i/teamlogos/ncaa/500/${esc(r.id)}.png" alt="Current logo for ID ${esc(r.id)}" loading="lazy" onerror="this.style.visibility='hidden'"></div>`).join('') || '<p>No matches.</p>';
+}
+document.getElementById('q').oninput = draw;
+document.getElementById('f').onchange = draw;
+</script>
+</body>
+</html>
