@@ -2011,12 +2011,14 @@ async function mergeTeamInfo(id, a, b, events){
   out.confRec = (() => { for (const c of mine) { const r = (c.records || []).find(x => /vsconf/i.test(x.type || '')); if (r) return r.summary; } return null; })();
   return out;
 }
+/* The season on screen: the fall it started in, until next August (ESPN rolls its default over in December). */
+function footballSeason(){ const n = new Date(); return n.getMonth() < 7 ? n.getFullYear() - 1 : n.getFullYear(); }
 async function loadTeam(silent){
   clearTimeout(T.timer);
   const id = T.id, token = ++T.token;
   const [t, s2, s3, n] = await Promise.allSettled([
-    getJSON(`${API}/teams/${id}`, silent), getJSON(`${API}/teams/${id}/schedule`, silent),
-    getJSON(`${API}/teams/${id}/schedule?seasontype=3`, silent), getJSON(`${API}/news?team=${id}&limit=12`, silent)]);
+    getJSON(`${API}/teams/${id}`, silent), getJSON(`${API}/teams/${id}/schedule?season=${footballSeason()}`, silent),
+    getJSON(`${API}/teams/${id}/schedule?season=${footballSeason()}&seasontype=3`, silent), getJSON(`${API}/news?team=${id}&limit=12`, silent)]);
   if (token !== T.token || id !== T.id) return;
   T.team = await mergeTeamInfo(id, t.value?.team, s2.value?.team, [...(s2.value?.events || []), ...(s3.value?.events || [])]);
   if (token !== T.token || id !== T.id) return;
@@ -2027,7 +2029,7 @@ async function loadTeam(silent){
   T.news = (n.value?.articles || []).filter(a => a.headline);
   T.prior = null;
   if (!evs.some(e => evState(e) === 'post')) {
-    const yr = (s2.value?.season?.year || S.season || new Date().getFullYear()) - 1;
+    const yr = footballSeason() - 1;
     for (const st of [3, 2]) {
       try {
         const d = await getJSON(`${API}/teams/${id}/schedule?season=${yr}&seasontype=${st}`);
@@ -2084,7 +2086,8 @@ function recordLine(){
     if (cc != null) flagged = true;
     if (r === 'W') { w++; if (cc) cw++; } else if (r === 'L') { l++; if (cc) cl++; }
   });
-  if (!tot) tot = `${w}-${l}`;
+  // after ESPN rolls to next season its team record can read 0-0: fall back to the standings / this season's finals
+  if (!tot || (/^0-0(-0)?$/.test(String(tot).trim()) && w + l)) tot = (BOWL.rec && BOWL.rec[T.id]) || `${w}-${l}`;
   // conference record: vsconf summary, else counted from conference games
   // ESPN's standings come first; a "0-0" from a team that has played finals is treated as missing
   const played = evs.some(e => evState(e) === 'post');
@@ -2443,7 +2446,11 @@ const rankURL = wk => {
 };
 async function fetchRankings(wk){ return (await getJSON(rankURL(wk))).rankings || []; }
 function rankingsHTML(list, hid){
-  const polls = (list || []).filter(p => (p.ranks || []).length);
+  const cfpPoll = p => /playoff|cfp/i.test(`${p?.name || ''} ${p?.shortName || ''} ${p?.type || ''}`);
+  let polls = (list || []).filter(p => (p.ranks || []).length);
+  // ESPN can list the CFP rankings twice: keep only the first (the one with week-to-week movement)
+  const firstCFP = polls.find(cfpPoll);
+  polls = polls.filter(p => !cfpPoll(p) || p === firstCFP);
   let idx = polls.findIndex(p => (p.name || p.shortName) === S.pollName);
   if (idx < 0) idx = Math.max(0, polls.findIndex(p => /^AP/i.test(p.shortName || p.name || '')));
   const P = polls[idx];
@@ -3394,7 +3401,7 @@ async function boot(){
     const url = `${API}/scoreboard?limit=300&groups=80`;
     const d = await getJSON(url);
     S.weeks = parseCalendar(d);
-    S.season = d.season?.year || null;
+    S.season = Math.min(d.season?.year || footballSeason(), footballSeason());   // never jump ahead to next season
     const cur = `${d.season?.type}-${d.week?.number}`;
     S.weekKey = S.weeks.some(w => w.key === cur) ? cur
               : (S.weeks.find(w => w.end && new Date(w.end) > new Date()) || S.weeks[S.weeks.length - 1] || {}).key || null;
