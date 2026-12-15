@@ -2011,20 +2011,45 @@ async function mergeTeamInfo(id, a, b, events){
   out.confRec = (() => { for (const c of mine) { const r = (c.records || []).find(x => /vsconf/i.test(x.type || '')); if (r) return r.summary; } return null; })();
   return out;
 }
+/* A team's games for one season (Aug - Jul). ESPN's schedule defaults to its *current* season and season type, which
+   after the December rollover is next year's preseason, so ask for regular season and postseason explicitly; keep any
+   default-request games that fall inside the season; and if all of that is empty, rebuild from the core API's
+   season event list + game summaries. */
+async function seasonSchedule(id, yr, silent){
+  const from = new Date(yr, 6, 15), to = new Date(yr + 1, 6, 15);
+  const inSeason = e => { const d = new Date(e?.date); return d >= from && d < to; };
+  const reqs = [`${API}/teams/${id}/schedule?season=${yr}&seasontype=2`, `${API}/teams/${id}/schedule?season=${yr}&seasontype=3`,
+                `${API}/teams/${id}/schedule?season=${yr}`, `${API}/teams/${id}/schedule`,
+                `https://site.web.api.espn.com/apis/site/v2/sports/football/college-football/teams/${id}/schedule?season=${yr}&seasontype=2`];
+  const res = await Promise.allSettled(reqs.map(u => getJSON(u, true)));
+  const seen = {}, events = [];
+  let team = null;
+  res.forEach(r => { if (r.status !== 'fulfilled') return; team = team || r.value?.team || null;
+    (r.value?.events || []).forEach(e => { if (e?.id && !seen[e.id] && inSeason(e)) { seen[e.id] = 1; events.push(e); } }); });
+  if (!events.length) {
+    try {
+      const core = `https://sports.core.api.espn.com/v2/sports/football/leagues/college-football/seasons/${yr}/teams/${id}/events?limit=40`;
+      const ids = ((await getJSON(core, true)).items || []).map(x => (String(x.$ref || '').match(/events\/(\d+)/) || [])[1]).filter(Boolean);
+      const sums = await Promise.allSettled(ids.map(ev => getJSON(`${API}/summary?event=${ev}`, true)));
+      sums.forEach(r => { const h = r.value?.header; const c = h?.competitions?.[0];
+        if (h?.id && c && !seen[h.id]) { seen[h.id] = 1; events.push({id: h.id, date: c.date, name: h.name || '', season: h.season, seasonType: {type: h.season?.type}, competitions: [c]}); } });
+    } catch (e) {}
+  }
+  events.sort((a, b) => new Date(a.date) - new Date(b.date));
+  if (!events.length && !team && res.every(r => r.status !== 'fulfilled') && !silent) throw new Error('schedule');
+  return {events, team};
+}
 /* The season on screen: the fall it started in, until next August (ESPN rolls its default over in December). */
 function footballSeason(){ const n = new Date(); return n.getMonth() < 7 ? n.getFullYear() - 1 : n.getFullYear(); }
 async function loadTeam(silent){
   clearTimeout(T.timer);
   const id = T.id, token = ++T.token;
-  const [t, s2, s3, n] = await Promise.allSettled([
-    getJSON(`${API}/teams/${id}`, silent), getJSON(`${API}/teams/${id}/schedule?season=${footballSeason()}`, silent),
-    getJSON(`${API}/teams/${id}/schedule?season=${footballSeason()}&seasontype=3`, silent), getJSON(`${API}/news?team=${id}&limit=12`, silent)]);
+  const [t, sch, n] = await Promise.allSettled([
+    getJSON(`${API}/teams/${id}`, silent), seasonSchedule(id, footballSeason(), silent), getJSON(`${API}/news?team=${id}&limit=12`, silent)]);
   if (token !== T.token || id !== T.id) return;
-  T.team = await mergeTeamInfo(id, t.value?.team, s2.value?.team, [...(s2.value?.events || []), ...(s3.value?.events || [])]);
+  const evs = sch.value?.events || [];
+  T.team = await mergeTeamInfo(id, t.value?.team, sch.value?.team, evs);
   if (token !== T.token || id !== T.id) return;
-  const seen = {}, evs = [];
-  [...(s2.value?.events || []), ...(s3.value?.events || [])].forEach(e => { if (e?.id && !seen[e.id]) { seen[e.id] = 1; evs.push(e); } });
-  evs.sort((a, b) => new Date(a.date) - new Date(b.date));
   T.events = evs;
   T.news = (n.value?.articles || []).filter(a => a.headline);
   T.prior = null;
