@@ -3090,6 +3090,14 @@ async function fillRecords(P){
   }));
 }
 const isRealTeam = c => c?.team?.id && Number(c.team.id) > 0 && !/^(tbd|tba)\b/i.test(c.team.displayName || c.team.location || '');
+/* Bowl Bound lists FBS bowls and the CFP only: no FCS / Division II / Division III playoffs or Celebration Bowl. */
+function isFBSBowl(e, fbs){
+  const note = String(e.competitions?.[0]?.notes?.[0]?.headline || e.name || '');
+  if (/\bFCS\b|championship subdivision|division (ii|iii|2|3)\b|\bD-?(ii|iii|2|3)\b|\bNAIA\b|stagg bowl|celebration bowl|ncaa division/i.test(note)) return false;
+  const ids = (e.competitions?.[0]?.competitors || []).filter(isRealTeam).map(c => String(c.team?.id || c.id));
+  if (fbs && fbs.size >= 100 && ids.length && !ids.some(id => fbs.has(id))) return false;   // neither team is FBS
+  return true;
+}
 async function renderBowl(){
   clearTimeout(S.timer);
   const token = ++S.token;
@@ -3097,8 +3105,9 @@ async function renderBowl(){
   // 1) official slate once ESPN's postseason board has real teams
   let evs = [];
   try {
-    const d = await getJSON(`${API}/scoreboard?seasontype=3&limit=200${S.season ? `&dates=${S.season}` : ''}`);
-    evs = (d.events || []).filter(e => !/national championship/i.test(e.competitions?.[0]?.notes?.[0]?.headline || '') || true);
+    const d = await getJSON(`${API}/scoreboard?seasontype=3&groups=80&limit=200${S.season ? `&dates=${S.season}` : ''}`);
+    const fbs = await Promise.race([fbsIds(), new Promise(r => setTimeout(() => r(new Set()), 2500))]);
+    evs = (d.events || []).filter(e => isFBSBowl(e, fbs));
   } catch (e) {}
   if (token !== S.token) return;
   const real = evs.filter(e => (e.competitions?.[0]?.competitors || []).filter(isRealTeam).length === 2);
