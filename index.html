@@ -1133,7 +1133,7 @@ function preLeaders(g, sum){
 function dateWord(d){
   const diff = Math.round((dayKey(d) - dayKey(Date.now())) / 864e5);
   if (diff === 0) return 'Today';
-  return d.toLocaleDateString([], { weekday:'short', month:'short', day:'numeric' });
+  return ['Jan.','Feb.','March','April','May','June','July','Aug.','Sept.','Oct.','Nov.','Dec.'][d.getMonth()] + ' ' + d.getDate();
 }
 
 // Standings below the stats: home team's conference/division first, then the away team's (one table if shared).
