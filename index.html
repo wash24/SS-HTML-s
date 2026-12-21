@@ -132,6 +132,13 @@ body{overscroll-behavior:none}
 .hd-art[data-art="soccer"]{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http://www.w3.org/2000/svg%27%20width%3D%27400%27%20height%3D%2780%27%20viewBox%3D%270%200%20400%2080%27%20fill%3D%27none%27%20stroke%3D%27white%27%20stroke-opacity%3D%27.1%27%20stroke-width%3D%271.2%27%3E%3Cpath%20d%3D%27M200%200v80%27/%3E%3Ccircle%20cx%3D%27200%27%20cy%3D%2740%27%20r%3D%2722%27/%3E%3Ccircle%20cx%3D%27200%27%20cy%3D%2740%27%20r%3D%271.6%27%20fill%3D%27white%27%20fill-opacity%3D%27.1%27/%3E%3Cpath%20d%3D%27M400%2014h-44v52h44M400%2028h-16v24h16%27/%3E%3Cpath%20d%3D%27M356%2026a16%2016%200%200%200%200%2028%27/%3E%3Cpath%20d%3D%27M0%2014h44v52H0M0%2028h16v24H0%27/%3E%3Cpath%20d%3D%27M44%2026a16%2016%200%200%201%200%2028%27/%3E%3C/svg%3E")}
 .hd-art[data-art="baseball"]{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27400%27%20height%3D%2780%27%20viewBox%3D%270%200%20400%2080%27%20fill%3D%27none%27%20stroke%3D%27white%27%20stroke-opacity%3D%27.1%27%20stroke-width%3D%271.2%27%3E%3Cpath%20d%3D%27M330%2070l-40-40%2040-40%2040%2040z%27/%3E%3Ccircle%20cx%3D%27330%27%20cy%3D%2730%27%20r%3D%276%27/%3E%3Cpath%20d%3D%27M0%2070q120-90%20260-40%27/%3E%3Cpath%20d%3D%27M20%2010h60%27/%3E%3C/svg%3E")}
 .hd-art[data-art="lead"]{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27400%27%20height%3D%2780%27%20viewBox%3D%270%200%20400%2080%27%20fill%3D%27none%27%20stroke%3D%27white%27%20stroke-opacity%3D%27.1%27%20stroke-width%3D%271.2%27%3E%3Ccircle%20cx%3D%27340%27%20cy%3D%2740%27%20r%3D%2742%27/%3E%3Cpath%20d%3D%27M0%2060q100-60%20220-20t180-20%27/%3E%3Cpath%20d%3D%27M20%2015l12%2012m0-12L20%2027%27/%3E%3C/svg%3E")}
+/* Per-sport header artwork (from the NFL / NCAAF / NBA / NCAAB scoreboard pages, recolored to each sport's theme) */
+#p-nfl .hd-art,#p-cfb .hd-art,#p-nba .hd-art,#p-ncb .hd-art{background-size:cover;background-position:right top}
+#p-nfl .hd-art{background-image:url("header-art/nfl.png")}
+#p-cfb .hd-art{background-image:url("header-art/cfb.png")}
+#p-nba .hd-art{background-image:url("header-art/nba.png")}
+#p-ncb .hd-art{background-image:url("header-art/ncb.png")}
+#p-nfl .panel-head::before,#p-cfb .panel-head::before,#p-nba .panel-head::before,#p-ncb .panel-head::before{opacity:.6}
 .panel-head::before{content:"";position:absolute;inset:0 0 48% 0;background:linear-gradient(rgba(255,255,255,.2),rgba(255,255,255,.05));pointer-events:none}
 .panel-head::after{content:"";position:absolute;inset:4px 4px 5px 4px;border:1px solid rgba(255,255,255,.3);border-bottom:0;pointer-events:none}
 .panel-head.has-tab::after{border-right:0}
